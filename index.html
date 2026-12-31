@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Money Tracker Rumah Tangga v8.1</title>
+  <style>
+    :root {
+      --bg: #171A21;
+      --surface: #20252E;
+      --surface-elevated: #282E3A;
+      --border: #333B49;
+      --text: #E2E6EC;
+      --text-muted: #8E97A6;
+      --accent: #4F7194;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); font-variant-numeric: tabular-nums;
+      padding-bottom: 92px; max-width: 480px; margin: 0 auto;
+    }
+    .app-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 16px 8px; border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 11px;
+      padding: 3px 8px; border-radius: 999px; background: var(--surface-elevated);
+      border: 1px solid var(--border);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; }
+    .dot.Online { background: #5FA67E; }
+    .dot.Update { background: #C49A45; }
+    .dot.Offline { background: #7D8694; }
+
+    .container { padding: 10px 16px; display: none; }
+    .container.active { display: block; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px; margin-bottom: 10px;
+    }
+    .card-title { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .4px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+    .hero-card {
+      background: #2B3B4E; border: 1px solid #3C4F66; border-radius: var(--radius);
+      padding: 16px; margin-bottom: 10px;
+    }
+    .tabs-seg {
+      display: flex; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 4px; margin-bottom: 10px; gap: 4px;
+    }
+    .tab-btn {
+      flex: 1; border: none; background: transparent; color: var(--text-muted);
+      padding: 7px 6px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--accent); color: #F1F5F9; }
+
+    .list-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid var(--border); gap: 8px;
+    }
+    .list-item:last-child { border-bottom: none; }
+    .cat-badge {
+      width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+      font-size: 15px; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.08);
+    }
+    .wallet-card {
+      border-radius: 14px; padding: 14px; margin-bottom: 8px;
+      border: 1px solid rgba(255,255,255,0.1);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+
+    .form-input, select {
+      width: 100%; background: var(--bg); border: 1px solid var(--border);
+      color: var(--text); padding: 9px 10px; border-radius: 10px; font-size: 12px;
+    }
+    .btn-primary {
+      width: 100%; background: var(--accent); border: none; color: #F1F5F9;
+      padding: 12px; border-radius: 12px; font-weight: 700; font-size: 13px; cursor: pointer;
+    }
+    .btn-sm {
+      background: var(--surface-elevated); border: 1px solid var(--border);
+      color: var(--text); padding: 6px 10px; border-radius: 8px; font-size: 11px; cursor: pointer;
+    }
+    .btn-danger { background: #5A2E32; border-color: #8A464C; color: #F3D5D8; }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+      width: 100%; max-width: 480px; background: #1C2029; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-around; align-items: center; padding: 8px 4px 12px; z-index: 50;
+    }
+    .nav-item {
+      background: none; border: none; color: var(--text-muted);
+      display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; cursor: pointer;
+    }
+    .nav-item.active { color: #8BAED1; font-weight: 600; }
+    .fab-add {
+      width: 50px; height: 50px; border-radius: 50%; background: var(--accent);
+      border: 4px solid var(--bg); color: #fff; font-size: 25px; margin-top: -26px; cursor: pointer;
+    }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.68);
+      display: none; justify-content: center; align-items: flex-end; z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto;
+      background: var(--surface); border-top-left-radius: 20px; border-top-right-radius: 20px;
+      padding: 16px; border-top: 1px solid var(--border);
+    }
+    .cat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 12px; }
+    .cat-tile {
+      background: var(--surface-elevated); border: 1px solid var(--border);
+      border-radius: 12px; padding: 9px 6px; text-align: center; cursor: pointer; font-size: 11px;
+    }
+    .cat-tile.selected { border-color: #8BAED1; background: #2D3D4F; }
+    .order-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 9px 10px; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; margin-bottom: 6px;
+    }
+    input[type="checkbox"] { width: 16px; height: 16px; accent-color: #4F7194; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="app-header">
+    <div>
+      <div style="font-weight:700; font-size:14px;">Profil: <span id="activeRoleName">Suami</span></div>
+      <div style="display:flex; gap:6px; margin-top:4px; flex-wrap:wrap;">
+        <span class="status-badge"><span class="dot Online" id="myDot"></span><span id="myStatusText">Online</span></span>
+        <span class="status-badge"><span class="dot Offline" id="partnerDot"></span><span id="partnerStatusText">Istri: Offline</span></span>
+      </div>
+    </div>
+    <button class="btn-sm" onclick="syncNow()">↻ Sync</button>
+  </div>
+
+  <!-- BERANDA -->
+  <div id="tab-beranda" class="container active">
+    <div class="hero-card">
+      <div style="font-size:11px; color:#B4C2D1;">Sisa Uang Periode (IDR)</div>
+      <div style="font-size:26px; font-weight:700; margin:4px 0 10px;" id="heroNet">Rp 0</div>
+      <div style="display:flex; gap:8px; font-size:12px;">
+        <span id="heroIn" style="color:#8AC4A3;">+Rp 0</span>
+        <span id="heroOut" style="color:#DCA0A0;">-Rp 0</span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card" style="margin:0;"><div class="card-title">Tabungan Anak</div><div style="font-weight:700; margin-top:3px;" id="saveChild">Rp 0</div></div>
+      <div class="card" style="margin:0;"><div class="card-title">Tabungan Bersama</div><div style="font-weight:700; margin-top:3px;" id="saveJoint">Rp 0</div></div>
+    </div>
+
+    <div class="card" style="margin-top:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div style="font-weight:700; font-size:13px;">Transaksi Terbaru</div>
+        <button class="btn-sm" onclick="navTo('riwayat')">Rekap History</button>
+      </div>
+      <div id="recentList"></div>
+    </div>
+  </div>
+
+  <!-- DOMPET -->
+  <div id="tab-dompet" class="container">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <div>
+        <div style="font-size:18px; font-weight:700;">Rekening & Kartu (IDR)</div>
+        <div style="font-size:12px; color:var(--text-muted);">Total: <span id="walletTotal">Rp 0</span></div>
+      </div>
+      <button class="btn-sm" onclick="openWalletModal()">+ Dompet</button>
+    </div>
+    <div class="tabs-seg" id="walletFilterSeg">
+      <button class="tab-btn active" onclick="setWalletFilter('Semua', this)">Semua</button>
+      <button class="tab-btn" onclick="setWalletFilter('Suami', this)">Suami</button>
+      <button class="tab-btn" onclick="setWalletFilter('Istri', this)">Istri</button>
+      <button class="tab-btn" onclick="setWalletFilter('Bersama', this)">Bersama</button>
+    </div>
+    <div id="walletList"></div>
+  </div>
+
+  <!-- REKAP HISTORY -->
+  <div id="tab-riwayat" class="container">
+    <div style="font-size:18px; font-weight:700; margin-bottom:8px;">Rekap History</div>
+    <div class="card">
+      <div class="grid-2" style="margin-bottom:8px;">
+        <div><label class="card-title">Dari Tanggal</label><input type="date" id="dateFrom" class="form-input" onchange="renderHistory()"></div>
+        <div><label class="card-title">Sampai Tanggal</label><input type="date" id="dateTo" class="form-input" onchange="renderHistory()"></div>
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button class="btn-sm" onclick="presetRange('month')">Bulan Ini</button>
+        <button class="btn-sm" onclick="presetRange('7d')">7 Hari</button>
+        <button class="btn-sm" onclick="presetRange('all')">Semua</button>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card" style="margin:0;"><div class="card-title">Masuk</div><div id="histIn" style="font-weight:700; color:#8AC4A3; font-size:13px;">Rp 0</div></div>
+      <div class="card" style="margin:0;"><div class="card-title">Keluar</div><div id="histOut" style="font-weight:700; color:#DCA0A0; font-size:13px;">Rp 0</div></div>
+      <div class="card" style="margin:0;"><div class="card-title">Transfer</div><div id="histTrf" style="font-weight:700; color:#8BAED1; font-size:13px;">Rp 0</div></div>
+    </div>
+
+    <div class="card" style="margin-top:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <label style="display:flex; align-items:center; gap:6px; font-size:12px;">
+          <input type="checkbox" id="selectAllTrx" onchange="toggleSelectAll(this.checked)"> Pilih Semua
+        </label>
+        <button class="btn-sm btn-danger" id="bulkDeleteBtn" onclick="deleteSelected()">Hapus Terpilih (0)</button>
+      </div>
+      <div id="historyList"></div>
+    </div>
+  </div>
+
+  <!-- PROFIL & KELOLA SUSUNAN INPUT -->
+  <div id="tab-profil" class="container">
+    <div class="card">
+      <div style="font-weight:700; font-size:13px; margin-bottom:8px;">Ganti Profil Perangkat</div>
+      <div class="tabs-seg">
+        <button class="tab-btn" id="roleSuami" onclick="switchRole('Suami')">👨 Suami</button>
+        <button class="tab-btn" id="roleIstri" onclick="switchRole('Istri')">👩 Istri</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div style="font-weight:700; font-size:13px;">Kelola Susunan Input</div>
+          <div style="font-size:11px; color:var(--text-muted);">Atur urutan kategori & tambah kategori baru</div>
+        </div>
+        <button class="btn-sm" onclick="openOrderModal()">Atur Urutan</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700; font-size:13px; margin-bottom:8px;">Budget Harian (IDR)</div>
+      <input type="number" id="setBudget" class="form-input" style="margin-bottom:8px;">
+      <button class="btn-primary" onclick="saveBudget()">Simpan Budget</button>
+    </div>
+  </div>
+
+  <!-- NAV -->
+  <div class="bottom-nav">
+    <button class="nav-item active" data-tab="beranda" onclick="navTo('beranda')"><span>🏠</span>Beranda</button>
+    <button class="nav-item" data-tab="dompet" onclick="navTo('dompet')"><span>👛</span>Dompet</button>
+    <button class="fab-add" onclick="openInputModal()">+</button>
+    <button class="nav-item" data-tab="riwayat" onclick="navTo('riwayat')"><span>📜</span>History</button>
+    <button class="nav-item" data-tab="profil" onclick="navTo('profil')"><span>👤</span>Profil</button>
+  </div>
+
+  <!-- MODAL INPUT -->
+  <div class="modal-backdrop" id="inputModal">
+    <div class="modal-sheet">
+      <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+        <strong>Catat Transaksi</strong>
+        <button class="btn-sm" onclick="closeModal('inputModal')">✕</button>
+      </div>
+      <div class="tabs-seg" id="trxTypeSeg">
+        <button class="tab-btn active" onclick="setTrxType('Keluar', this)">Keluar</button>
+        <button class="tab-btn" onclick="setTrxType('Masuk', this)">Masuk</button>
+        <button class="tab-btn" onclick="setTrxType('Transfer', this)">Transfer</button>
+      </div>
+      <input type="number" id="trxNominal" class="form-input" style="font-size:20px; font-weight:700; margin-bottom:8px;" placeholder="Nominal IDR">
+      <div id="catPickerWrap">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span class="card-title">Kategori</span>
+          <button class="btn-sm" onclick="openOrderModal()">⚙ Susunan</button>
+        </div>
+        <div class="cat-grid" id="catPicker"></div>
+      </div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <select id="trxWalletFrom"></select>
+        <input type="date" id="trxDate" class="form-input">
+      </div>
+      <div id="trxWalletToWrap" style="display:none; margin-bottom:8px;">
+        <select id="trxWalletTo"></select>
+      </div>
+      <input type="text" id="trxNote" class="form-input" style="margin-bottom:10px;" placeholder="Catatan (misal: utilitas, pakaian, kendaraan)">
+      <button class="btn-primary" onclick="saveTrx()">Simpan</button>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH DOMPET -->
+  <div class="modal-backdrop" id="walletModal">
+    <div class="modal-sheet">
+      <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+        <strong>Tambah Dompet / Kartu (IDR)</strong>
+        <button class="btn-sm" onclick="closeModal('walletModal')">✕</button>
+      </div>
+      <input type="text" id="wName" class="form-input" style="margin-bottom:8px;" placeholder="Nama (misal: BCA, Mandiri, SeaBank, GoPay, BNI)">
+      <div class="grid-2" style="margin-bottom:8px;">
+        <select id="wOwner"><option>Bersama</option><option>Suami</option><option>Istri</option></select>
+        <select id="wType"><option>BANK</option><option>E-WALLET</option><option>TUNAI</option></select>
+      </div>
+      <input type="number" id="wBalance" class="form-input" style="margin-bottom:8px;" placeholder="Saldo Awal (IDR)">
+      <label class="card-title">Warna Doff (Otomatis menyesuaikan brand jika tidak diubah)</label>
+      <input type="color" id="wColor" value="#2F4663" class="form-input" style="height:40px; margin-bottom:10px;">
+      <button class="btn-primary" onclick="saveWallet()">Simpan Dompet</button>
+    </div>
+  </div>
+
+  <!-- MODAL KELOLA SUSUNAN INPUT -->
+  <div class="modal-backdrop" id="orderModal">
+    <div class="modal-sheet">
+      <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+        <strong>Kelola Susunan Input</strong>
+        <button class="btn-sm" onclick="closeModal('orderModal')">✕</button>
+      </div>
+      <div class="tabs-seg">
+        <button class="tab-btn active" id="ordKeluar" onclick="setOrderTab('Keluar')">Pengeluaran</button>
+        <button class="tab-btn" id="ordMasuk" onclick="setOrderTab('Masuk')">Pemasukan</button>
+      </div>
+      <div id="orderList"></div>
+      <div style="display:flex; gap:6px; margin-top:10px;">
+        <input type="text" id="newCatName" class="form-input" placeholder="Kategori baru...">
+        <input type="text" id="newCatIcon" class="form-input" placeholder="🏷️" style="width:54px; text-align:center;">
+        <button class="btn-sm" onclick="addNewCat()">Tambah</button>
+      </div>
+      <button class="btn-primary" style="margin-top:12px;" onclick="saveOrder()">Simpan Urutan</button>
+    </div>
+  </div>
+
+  <script>
+    let state = { settings: {}, wallets: [], categories: [], transactions: [], presence: {} };
+    let myRole = localStorage.getItem('mt_role') || 'Suami';
+    let walletFilter = 'Semua';
+    let trxType = 'Keluar';
+    let selectedCat = '';
+    let selectedIds = new Set();
+    let orderTab = 'Keluar';
+    let workingOrder = [];
+    let lastSig = '';
+    let isUpdating = false;
+
+    const fmtRp = (n) => 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
+
+    function init() {
+      presetRange('month');
+      document.getElementById('trxDate').value = new Date().toISOString().slice(0, 10);
+      applyRoleUI();
+      syncNow();
+      setInterval(pollSync, 15000);
+      setInterval(sendHeartbeat, 25000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) { setLocalStatus('Online', 'Aktif'); syncNow(); }
+        else { setLocalStatus('Offline', 'Latar belakang'); }
+      });
+    }
+
+    function applyRoleUI() {
+      document.getElementById('activeRoleName').textContent = myRole;
+      document.getElementById('roleSuami').classList.toggle('active', myRole === 'Suami');
+      document.getElementById('roleIstri').classList.toggle('active', myRole === 'Istri');
+    }
+
+    function switchRole(role) {
+      myRole = role;
+      localStorage.setItem('mt_role', role);
+      applyRoleUI();
+      setLocalStatus('Online', 'Ganti profil');
+    }
+
+    function setLocalStatus(status, aktivitas) {
+      document.getElementById('myDot').className = 'dot ' + status;
+      document.getElementById('myStatusText').textContent = status;
+      google.script.run.withSuccessHandler(p => { state.presence = p; renderPresence(); })
+        .updatePresence(myRole, status, aktivitas);
+    }
+
+    function sendHeartbeat() {
+      if (!document.hidden && !isUpdating) setLocalStatus('Online', 'Membuka aplikasi');
+    }
+
+    function renderPresence() {
+      const partner = myRole === 'Suami' ? 'Istri' : 'Suami';
+      const p = (state.presence && state.presence[partner]) || { status: 'Offline' };
+      document.getElementById('partnerDot').className = 'dot ' + (p.status || 'Offline');
+      document.getElementById('partnerStatusText').textContent = `${partner}: ${p.status || 'Offline'}`;
+    }
+
+    function syncNow() {
+      google.script.run.withSuccessHandler(d => {
+        state = d;
+        lastSig = JSON.stringify({ w: d.wallets, c: d.categories, t: d.transactions, s: d.settings });
+        renderAll();
+        setLocalStatus('Online', 'Tersinkron');
+      }).getAppData();
+    }
+
+    function pollSync() {
+      if (isUpdating || document.hidden) return;
+      google.script.run.withSuccessHandler(d => {
+        state.presence = d.presence;
+        renderPresence();
+        const sig = JSON.stringify({ w: d.wallets, c: d.categories, t: d.transactions, s: d.settings });
+        if (sig !== lastSig) { lastSig = sig; state = d; renderAll(); }
+      }).getAppData();
+    }
+
+    function navTo(tab) {
+      document.querySelectorAll('.container').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      document.querySelectorAll('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.tab === tab));
+    }
+
+    function setWalletFilter(f, el) {
+      walletFilter = f;
+      document.querySelectorAll('#walletFilterSeg .tab-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      renderAll();
+    }
+
+    function getCatMeta(tipe, nama) {
+      return state.categories.find(c => c.tipe === tipe && c.nama === nama) || {
+        ikon: tipe === 'Transfer' ? '⇄' : '🏷️',
+        warna: '#3B4554'
+      };
+    }
+
+    function renderAll() {
+      renderPresence();
+      const month = new Date().toISOString().slice(0, 7);
+      const walletMap = {};
+      state.wallets.forEach(w => walletMap[w.nama] = { ...w, saldo: w.saldoAwal });
+
+      let mIn = 0, mOut = 0, addChild = 0, addJoint = 0;
+      state.transactions.forEach(t => {
+        if (walletMap[t.dompetAsal]) {
+          if (t.tipe === 'Keluar' || t.tipe === 'Transfer') walletMap[t.dompetAsal].saldo -= t.nominal;
+          if (t.tipe === 'Masuk') walletMap[t.dompetAsal].saldo += t.nominal;
+        }
+        if (t.tipe === 'Transfer' && walletMap[t.dompetTujuan]) walletMap[t.dompetTujuan].saldo += t.nominal;
+        if (t.tanggal.startsWith(month)) {
+          if (t.tipe === 'Masuk' && t.kategori !== 'Transfer Rekening') mIn += t.nominal;
+          if (t.tipe === 'Keluar') {
+            if (t.kategori === 'Tabungan Anak') addChild += t.nominal;
+            else if (t.kategori === 'Tabungan Bersama') addJoint += t.nominal;
+            else mOut += t.nominal;
+          }
+        }
+      });
+
+      const net = mIn - mOut;
+      document.getElementById('heroNet').textContent = (net < 0 ? '-' : '') + fmtRp(Math.abs(net));
+      document.getElementById('heroIn').textContent = '+' + fmtRp(mIn);
+      document.getElementById('heroOut').textContent = '-' + fmtRp(mOut);
+      document.getElementById('saveChild').textContent = fmtRp((Number(state.settings.TABUNGAN_ANAK_AWAL) || 0) + addChild);
+      document.getElementById('saveJoint').textContent = fmtRp((Number(state.settings.TABUNGAN_BERSAMA_AWAL) || 0) + addJoint);
+      document.getElementById('setBudget').value = state.settings.BUDGET_HARIAN || 350000;
+
+      let wTotal = 0;
+      const walletsArr = Object.values(walletMap);
+      walletsArr.forEach(w => wTotal += w.saldo);
+      const filteredWallets = walletFilter === 'Semua' ? walletsArr : walletsArr.filter(w => w.pemilik === walletFilter);
+      document.getElementById('walletList').innerHTML = filteredWallets.map(w => `
+        <div class="wallet-card" style="background:${w.warna};">
+          <div><div style="font-weight:700;">${w.nama}</div><div style="font-size:11px; opacity:.8;">${w.pemilik} · ${w.tipe}</div></div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <div style="font-weight:700;">${fmtRp(w.saldo)}</div>
+            <button class="btn-sm" onclick="editSaldo('${w.id}', '${w.nama}', ${w.saldoAwal})">Edit</button>
+          </div>
+        </div>`).join('');
+      document.getElementById('walletTotal').textContent = fmtRp(wTotal);
+
+      const opts = state.wallets.map(w => `<option value="${w.nama}">${w.nama}</option>`).join('');
+      document.getElementById('trxWalletFrom').innerHTML = opts;
+      document.getElementById('trxWalletTo').innerHTML = opts;
+
+      document.getElementById('recentList').innerHTML = state.transactions.slice(0, 6).map(t => {
+        const meta = getCatMeta(t.tipe, t.kategori);
+        return `<div class="list-item">
+          <div style="display:flex; gap:10px; align-items:center;">
+            <div class="cat-badge" style="background:${meta.warna};">${meta.ikon}</div>
+            <div><div style="font-size:13px; font-weight:600;">${t.catatan || t.kategori}</div><div style="font-size:11px; color:var(--text-muted);">${t.kategori} · ${t.peran} · ${t.tanggal}</div></div>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <strong style="font-size:12px; color:${t.tipe === 'Masuk' ? '#8AC4A3' : '#DCA0A0'};">${t.tipe === 'Masuk' ? '+' : '-'}${fmtRp(t.nominal)}</strong>
+            <button class="btn-sm" onclick="deleteOne('${t.id}')">🗑</button>
+          </div>
+        </div>`;
+      }).join('');
+
+      renderHistory();
+      renderCatPicker();
+    }
+
+    function editSaldo(id, nama, saldoAwal) {
+      const baru = prompt(`Koreksi Saldo Awal ${nama} (IDR):`, saldoAwal);
+      if (baru === null || isNaN(Number(baru))) return;
+      runMutation('updateWalletSaldo', [id, Number(baru)], 'Update saldo dompet');
+    }
+
+    function presetRange(mode) {
+      const now = new Date();
+      const to = now.toISOString().slice(0, 10);
+      if (mode === 'month') {
+        document.getElementById('dateFrom').value = to.slice(0, 7) + '-01';
+        document.getElementById('dateTo').value = to;
+      } else if (mode === '7d') {
+        const d = new Date(now.getTime() - 6 * 86400000);
+        document.getElementById('dateFrom').value = d.toISOString().slice(0, 10);
+        document.getElementById('dateTo').value = to;
+      } else {
+        document.getElementById('dateFrom').value = '';
+        document.getElementById('dateTo').value = '';
+      }
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const from = document.getElementById('dateFrom').value;
+      const to = document.getElementById('dateTo').value;
+      const list = state.transactions.filter(t => (!from || t.tanggal >= from) && (!to || t.tanggal <= to));
+
+      let sumIn = 0, sumOut = 0, sumTrf = 0;
+      list.forEach(t => {
+        if (t.tipe === 'Masuk') sumIn += t.nominal;
+        else if (t.tipe === 'Keluar') sumOut += t.nominal;
+        else sumTrf += t.nominal;
+      });
+      document.getElementById('histIn').textContent = fmtRp(sumIn);
+      document.getElementById('histOut').textContent = fmtRp(sumOut);
+      document.getElementById('histTrf').textContent = fmtRp(sumTrf);
+
+      document.getElementById('historyList').innerHTML = list.map(t => {
+        const meta = getCatMeta(t.tipe, t.kategori);
+        const chk = selectedIds.has(t.id) ? 'checked' : '';
+        return `<div class="list-item">
+          <div style="display:flex; gap:8px; align-items:center;">
+            <input type="checkbox" ${chk} onchange="toggleOne('${t.id}', this.checked)">
+            <div class="cat-badge" style="background:${meta.warna};">${meta.ikon}</div>
+            <div><div style="font-size:13px; font-weight:600;">${t.catatan || t.kategori}</div><div style="font-size:11px; color:var(--text-muted);">${t.tanggal} · ${t.kategori} · ${t.dompetAsal}</div></div>
+          </div>
+          <strong style="font-size:12px;">${fmtRp(t.nominal)}</strong>
+        </div>`;
+      }).join('') || '<div style="font-size:12px; color:var(--text-muted);">Tidak ada transaksi pada periode ini.</div>';
+      updateBulkBtn();
+    }
+
+    function toggleOne(id, checked) { if (checked) selectedIds.add(id); else selectedIds.delete(id); updateBulkBtn(); }
+    function toggleSelectAll(checked) {
+      const from = document.getElementById('dateFrom').value;
+      const to = document.getElementById('dateTo').value;
+      state.transactions.filter(t => (!from || t.tanggal >= from) && (!to || t.tanggal <= to))
+        .forEach(t => checked ? selectedIds.add(t.id) : selectedIds.delete(t.id));
+      renderHistory();
+    }
+    function updateBulkBtn() { document.getElementById('bulkDeleteBtn').textContent = `Hapus Terpilih (${selectedIds.size})`; }
+    function deleteOne(id) { if (confirm('Hapus transaksi ini?')) runMutation('deleteTransactionsBatch', [[id]], 'Hapus transaksi'); }
+    function deleteSelected() {
+      if (!selectedIds.size || !confirm(`Hapus ${selectedIds.size} transaksi terpilih?`)) return;
+      const ids = Array.from(selectedIds);
+      selectedIds.clear();
+      runMutation('deleteTransactionsBatch', [ids], 'Hapus massal');
+    }
+
+    function openInputModal() { document.getElementById('inputModal').classList.add('open'); renderCatPicker(); }
+    function openWalletModal() { document.getElementById('walletModal').classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    function setTrxType(t, el) {
+      trxType = t;
+      document.querySelectorAll('#trxTypeSeg .tab-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById('catPickerWrap').style.display = t === 'Transfer' ? 'none' : 'block';
+      document.getElementById('trxWalletToWrap').style.display = t === 'Transfer' ? 'block' : 'none';
+      renderCatPicker();
+    }
+
+    function renderCatPicker() {
+      const cats = state.categories.filter(c => c.tipe === trxType);
+      if (cats.length && !cats.some(c => c.nama === selectedCat)) selectedCat = cats[0].nama;
+      document.getElementById('catPicker').innerHTML = cats.map(c => `
+        <div class="cat-tile ${c.nama === selectedCat ? 'selected' : ''}" onclick="selectedCat='${c.nama}'; renderCatPicker();">
+          <div style="font-size:18px;">${c.ikon}</div><div>${c.nama}</div>
+        </div>`).join('');
+    }
+
+    function saveTrx() {
+      const nominal = Number(document.getElementById('trxNominal').value);
+      if (!nominal || nominal <= 0) return alert('Isi nominal.');
+      const from = document.getElementById('trxWalletFrom').value;
+      const to = document.getElementById('trxWalletTo').value;
+      if (trxType === 'Transfer' && from === to) return alert('Dompet asal dan tujuan harus berbeda.');
+      const payload = {
+        tanggal: document.getElementById('trxDate').value,
+        tipe: trxType,
+        kategori: trxType === 'Transfer' ? 'Transfer Rekening' : selectedCat,
+        nominal,
+        dompetAsal: from,
+        dompetTujuan: trxType === 'Transfer' ? to : '',
+        peran: myRole,
+        catatan: document.getElementById('trxNote').value
+      };
+      document.getElementById('trxNominal').value = '';
+      document.getElementById('trxNote').value = '';
+      closeModal('inputModal');
+      runMutation('addTransaction', [payload], 'Update transaksi');
+    }
+
+    function saveWallet() {
+      const nama = document.getElementById('wName').value.trim();
+      if (!nama) return alert('Isi nama dompet.');
+      const payload = {
+        nama,
+        pemilik: document.getElementById('wOwner').value,
+        tipe: document.getElementById('wType').value,
+        saldoAwal: Number(document.getElementById('wBalance').value) || 0,
+        warna: document.getElementById('wColor').value
+      };
+      document.getElementById('wName').value = '';
+      document.getElementById('wBalance').value = '';
+      closeModal('walletModal');
+      runMutation('addWallet', [payload], 'Update dompet');
+    }
+
+    function openOrderModal() {
+      orderTab = trxType === 'Masuk' ? 'Masuk' : 'Keluar';
+      workingOrder = state.categories.filter(c => c.tipe === orderTab).map(c => ({ ...c }));
+      document.getElementById('ordKeluar').classList.toggle('active', orderTab === 'Keluar');
+      document.getElementById('ordMasuk').classList.toggle('active', orderTab === 'Masuk');
+      renderOrderList();
+      document.getElementById('orderModal').classList.add('open');
+    }
+    function setOrderTab(t) {
+      orderTab = t;
+      workingOrder = state.categories.filter(c => c.tipe === t).map(c => ({ ...c }));
+      document.getElementById('ordKeluar').classList.toggle('active', t === 'Keluar');
+      document.getElementById('ordMasuk').classList.toggle('active', t === 'Masuk');
+      renderOrderList();
+    }
+    function renderOrderList() {
+      document.getElementById('orderList').innerHTML = workingOrder.map((c, i) => `
+        <div class="order-row">
+          <div><span style="margin-right:8px;">${c.ikon}</span><strong>${c.nama}</strong></div>
+          <div style="display:flex; gap:4px;">
+            <button class="btn-sm" onclick="moveOrder(${i},-1)">↑</button>
+            <button class="btn-sm" onclick="moveOrder(${i},1)">↓</button>
+          </div>
+        </div>`).join('');
+    }
+    function moveOrder(i, d) {
+      const t = i + d;
+      if (t < 0 || t >= workingOrder.length) return;
+      [workingOrder[i], workingOrder[t]] = [workingOrder[t], workingOrder[i]];
+      renderOrderList();
+    }
+    function addNewCat() {
+      const nama = document.getElementById('newCatName').value.trim();
+      const ikon = document.getElementById('newCatIcon').value.trim() || '🏷️';
+      if (!nama) return;
+      document.getElementById('newCatName').value = '';
+      runMutation('addCategory', [{ tipe: orderTab, nama, ikon }], 'Tambah kategori');
+    }
+    function saveOrder() {
+      closeModal('orderModal');
+      runMutation('saveCategoryOrder', [workingOrder.map(c => c.id)], 'Update urutan');
+    }
+
+    function saveBudget() {
+      runMutation('updateSettings', [{ BUDGET_HARIAN: document.getElementById('setBudget').value }], 'Update budget');
+    }
+
+    function runMutation(fnName, args, label) {
+      isUpdating = true;
+      setLocalStatus('Update', label);
+      google.script.run
+        .withSuccessHandler(d => {
+          state = d;
+          lastSig = JSON.stringify({ w: d.wallets, c: d.categories, t: d.transactions, s: d.settings });
+          isUpdating = false;
+          renderAll();
+          setLocalStatus('Online', 'Tersinkron');
+        })
+        .withFailureHandler(err => {
+          isUpdating = false;
+          setLocalStatus('Online', 'Gagal update');
+          alert('Gagal menyimpan: ' + (err && err.message ? err.message : err));
+        })[fnName](...args);
+    }
+
+    init();
+  </script>
+</body>
+</html>
